@@ -425,9 +425,20 @@ tr.tap{cursor:pointer}
 <div id="loading"><div style="text-align:center;max-width:320px;padding:0 20px"><div class="spin" style="margin:0 auto"></div><span id="loadMsg">載入中…</span><div id="loadSlow"></div></div></div>
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
 <script>
+/* 載入診斷：主程式出錯或沒啟動時，直接顯示在載入畫面上 */
+(function(){
+  function show(msg){ var el = document.getElementById('loadSlow'); if (!el) return;
+    el.innerHTML = '<p style="letter-spacing:0;line-height:1.7;margin-top:18px;font-size:13px;color:#d9a08e;font-family:sans-serif;word-break:break-all">' + msg + '</p><button class="btn primary sm" onclick="location.reload()" style="margin-top:8px">重新載入</button>'; }
+  window.__diag = show;
+  window.addEventListener('error', function(e){ show('程式錯誤：' + (e.message || e) + (e.lineno ? '（第 ' + e.lineno + ' 行）' : '') + '<br>請截圖給 Claude'); });
+  setTimeout(function(){ if (!window.__appStarted) show('程式沒有啟動。<br>最可能是 index.html 沒有貼完整：請確認 Apps Script 裡 index.html 最後一行是 &lt;/html&gt;，再存檔、部署新版本。<br>（請截圖給 Claude）'); }, 12000);
+})();
+</script>
+<script>
 /* =========================================================
    沉穩理財 3.0：自己記帳＋理財規劃（勾選、不自動扣款）
    ========================================================= */
+window.__appStarted = true;
 const IS_GAS = typeof google !== 'undefined' && google.script && google.script.run;
 const IS_WEB = !IS_GAS && /^https?:$/.test(location.protocol);
 const API_LS = 'finance_api_cfg', CACHE_LS = 'finance_v2_cache', LOCAL_LS = 'finance_v2_local';
@@ -1425,7 +1436,7 @@ let slowT = null;
 function loadMsg(t){ const el = $('#loadMsg'); if (el) el.textContent = t; }
 function startSlowTimer(){
   clearTimeout(slowT); $('#loadSlow').innerHTML = '';
-  slowT = setTimeout(() => { $('#loadSlow').innerHTML = `<p class="small" style="letter-spacing:0;line-height:1.7;margin-top:18px">等 Google 回應比較久…<br>第一次升級可能要 1 分鐘，請再等一下。<br>超過 2 分鐘還在轉，可能是同時登入多個 Google 帳號：請先登出其他帳號，或用無痕視窗開。</p>
+  slowT = setTimeout(() => { $('#loadSlow').innerHTML = `<p class="small" style="letter-spacing:0;line-height:1.7;margin-top:18px">目前步驟：${esc(($('#loadMsg')||{}).textContent||'')}<br>等 Google 回應比較久…<br>第一次升級可能要 1 分鐘，請再等一下。<br>超過 2 分鐘還在轉，可能是同時登入多個 Google 帳號：請先登出其他帳號，或用無痕視窗開。</p>
     <button class="btn primary sm" onclick="location.reload()" style="margin-top:8px">重新載入</button>`; }, 40000);
 }
 async function load(){
@@ -1435,6 +1446,7 @@ async function load(){
   try {
     meta.offline = false;
     let d;
+    loadMsg('連線到 Google 試算表…');
     try { d = await call('api_getAll'); }
     catch(e){
       const cached = API_CFG && e.offline && (()=>{ try { return JSON.parse(localStorage.getItem(CACHE_LS)||'null'); } catch(x){ return null; } })();
