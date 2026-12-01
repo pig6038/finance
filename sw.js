@@ -1,5 +1,5 @@
 // 沉穩理財：讓 App 開得快、沒網路也能打開（資料本身仍以 Google 試算表為準）
-const CACHE = 'finance-shell-v2';
+const CACHE = 'finance-shell-v5-20261201c';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
