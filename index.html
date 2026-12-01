@@ -422,7 +422,7 @@ tr.tap{cursor:pointer}
 <button class="fab" id="fab" aria-label="記一筆">+</button>
 <div class="sheet-wrap hidden" id="sheetWrap"><div class="sheet" id="sheet"></div></div>
 <div id="toast"></div>
-<div id="loading"><div><div class="spin"></div>載入中…</div></div>
+<div id="loading"><div style="text-align:center;max-width:320px;padding:0 20px"><div class="spin" style="margin:0 auto"></div><span id="loadMsg">載入中…</span><div id="loadSlow"></div></div></div>
 <input type="file" id="fileIn" accept=".json,application/json" hidden>
 <script>
 /* =========================================================
@@ -1421,8 +1421,15 @@ function showConnect(msg){
     <p class="small faint" style="margin-bottom:0">網址和 token 只存在這個裝置上，不要給別人。</p>
     <p class="small" style="margin-bottom:0"><span class="tap mint" data-act="localPreview">先用本機預覽看看 →</span></p></div>`;
 }
+let slowT = null;
+function loadMsg(t){ const el = $('#loadMsg'); if (el) el.textContent = t; }
+function startSlowTimer(){
+  clearTimeout(slowT); $('#loadSlow').innerHTML = '';
+  slowT = setTimeout(() => { $('#loadSlow').innerHTML = `<p class="small" style="letter-spacing:0;line-height:1.7;margin-top:18px">等 Google 回應比較久…<br>第一次升級可能要 1 分鐘，請再等一下。<br>超過 2 分鐘還在轉，可能是同時登入多個 Google 帳號：請先登出其他帳號，或用無痕視窗開。</p>
+    <button class="btn primary sm" onclick="location.reload()" style="margin-top:8px">重新載入</button>`; }, 40000);
+}
 async function load(){
-  $('#loading').classList.remove('hidden');
+  $('#loading').classList.remove('hidden'); loadMsg('載入中…'); startSlowTimer();
   if (IS_WEB && !API_CFG && sessionStorage.getItem('finance_local')!=='1') return showConnect();
   $('#fab').style.display = ''; $('#sync').style.visibility = '';
   try {
@@ -1437,14 +1444,17 @@ async function load(){
     if (d.empty){ await call('api_importData', {settings: {...clone(EMPTY_SETTINGS), version:2}}, true); d = await call('api_getAll'); }
     meta = {mode:d.mode, ssUrl:d.ssUrl, offline:meta.offline, cachedAt:meta.cachedAt};
     state = normalize(d);
-    if (!meta.offline && meta.mode!=='local' && num(S().version) < 3) await migrateV3();
-    if (!meta.offline && meta.mode!=='local' && num(S().version) < 4) await migrateV4();
+    if (!meta.offline && meta.mode!=='local' && num(S().version) < 4) loadMsg('第一次升級，正在放入你的理財計劃…');
+    try {
+      if (!meta.offline && meta.mode!=='local' && num(S().version) < 3) await migrateV3();
+      if (!meta.offline && meta.mode!=='local' && num(S().version) < 4) await migrateV4();
+    } catch(x){ toast('理財計劃還沒放好，重新整理會再試一次：'+(x.message||x)); }
     if (!meta.offline) saveCache();
     render();
   } catch(e){
     if (API_CFG && (e.auth || /網址|格式/.test(e.message||''))) return showConnect(e.message);
     $('#view').innerHTML = `<div class="card"><h3>載入失敗</h3><p class="muted">${esc(e.message||e)}</p><div class="btns"><button class="btn primary" onclick="load()">重新載入</button>${API_CFG?'<button class="btn" data-act="reconnect">連線設定</button>':''}</div></div>`;
-  } finally { $('#loading').classList.add('hidden'); }
+  } finally { clearTimeout(slowT); $('#loading').classList.add('hidden'); }
 }
 function downloadJSON(){
   const d = clone(state); d._meta = {app:'沉穩理財', version:3, exportedAt:new Date().toISOString()};
